@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voltax Inventory Management</title>
+  <!-- HTML5 QR Code Scanner Library -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #fff7ed;
+      --card-bg: #ffffff;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --text-main: #1f2937;
+      --text-muted: #64748b;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #15803d;
+      --warning: #f59e0b;
+      --border: #fed7aa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }\n    .auth-card, .form-card, .metric-card, .table-container { color: var(--text-main); }\n    .app-header, .nav-tabs { background: #ffffff; }\n    .tab-btn { color: #64748b; }\n    .tab-btn.active { color: var(--accent-hover); border-bottom-color: var(--accent); }\n    th { background: #ffedd5; color: #7c2d12; }\n    tr:hover { background: #fff7ed; }
+
+    /* Glassmorphism Auth Container */
+    .auth-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; flex-direction: column; }
+    .auth-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 40px; width: 100%; max-width: 420px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
+    .auth-card h1 { font-size: 1.8rem; color: var(--accent); margin-bottom: 8px; text-align: center; }
+    .auth-card p { color: var(--text-muted); font-size: 0.9rem; text-align: center; margin-bottom: 24px; }
+
+    /* Notification Box for Simulated Email */
+    .email-notification { display: none; background: rgba(56, 189, 248, 0.1); border: 1px dashed var(--accent); color: var(--text-main); padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 0.85rem; }
+    .email-notification strong { color: var(--accent); }
+
+    /* App Dashboard Layout */
+    .app-header { background: var(--card-bg); border-bottom: 1px solid var(--border); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+    .brand-title { font-size: 1.4rem; font-weight: bold; color: var(--accent); display: flex; align-items: center; gap: 10px; }\n    .brand-mark { display: inline-flex; align-items: center; gap: 2px; font-size: 1.35rem; }
+    .user-info { display: flex; align-items: center; gap: 15px; font-size: 0.9rem; color: var(--text-muted); }
+    
+    .nav-tabs { display: flex; background: var(--card-bg); border-bottom: 1px solid var(--border); padding: 0 15px; gap: 5px; overflow-x: auto; scrollbar-width: thin; }
+    .tab-btn { background: none; border: none; color: var(--text-muted); padding: 12px 15px; cursor: pointer; font-size: 0.85rem; font-weight: 600; border-bottom: 3px solid transparent; transition: 0.3s; white-space: nowrap; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text-main); }
+
+    .main-content { padding: 20px; max-width: 1300px; margin: 0 auto; width: 100%; flex: 1; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Forms and Inputs */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    input, select { width: 100%; padding: 12px; background: #ffffff; border: 1px solid var(--border); border-radius: 6px; color: var(--text-main); font-size: 1rem; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .btn { background: var(--accent); color: #ffffff; font-weight: 600; padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; width: 100%; transition: 0.2s; }
+    .btn:hover { background: var(--accent-hover); color: #fff; }
+    .btn-secondary { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+    .btn-secondary:hover { background: var(--accent); color: #ffffff; }
+    .btn-excel { background: var(--success); color: #fff; width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer; }
+    .btn-excel:hover { background: #059669; }
+    
+
+    /* BULK EXCEL UPLOAD */
+    .bulk-card { background: #fffaf5; border: 1px dashed var(--accent); border-radius: 8px; padding: 18px; margin-top: 18px; }
+    .bulk-card h3 { margin-bottom: 8px; color: var(--accent); }
+    .bulk-help { color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; margin-bottom: 14px; }
+    .bulk-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .bulk-actions .btn { width: auto; }
+    .bulk-file { max-width: 420px; }
+    .bulk-status { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #fff7ed; border: 1px solid var(--border); color: var(--text-main); display: none; font-size: 0.85rem; }
+    .bulk-status.show { display: block; }
+    .bulk-preview { margin-top: 15px; display: none; }
+    .bulk-preview.show { display: block; }
+    .bulk-preview .table-container { max-height: 320px; overflow: auto; }
+    .bulk-preview table { min-width: 760px; }
+    .bulk-invalid { color: #fecaca; }
+    .bulk-valid { color: #86efac; }
+    .btn-import { background: var(--warning); color: #111827; width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 700; }
+    .btn-import:hover { filter: brightness(0.92); }
+
+    /* Action Buttons inside Tables */
+    .btn-del { background: var(--danger); color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
+    .btn-del:hover { background: var(--danger-hover); }
+    .btn-del-all { background: var(--danger); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: bold; width: auto; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-del-all:hover { background: var(--danger-hover); }
+
+    .action-group { display: flex; gap: 10px; align-items: center; }
+
+    .link-btn { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 0.85rem; text-decoration: underline; padding: 0; }
+    .link-btn:hover { color: var(--accent-hover); }
+
+    /* Section Header Flex Box */
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; margin-bottom: 10px; }
+
+    /* Tables */
+    .table-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { background: #ffedd5; color: #7c2d12; font-size: 0.8rem; text-transform: uppercase; }
+    tr:hover { background: rgba(255, 255, 255, 0.02); }
+
+    /* Cards & Grids */
+    .form-card { background: var(--card-bg); padding: 25px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 25px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+    @media(max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    /* Metric Cards Dashboard */
+    .dash-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .metric-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px; text-align: center; }
+    .metric-title { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; }
+    .metric-value { font-size: 1.6rem; font-weight: bold; color: var(--accent); }
+
+    /* Scanner */
+    #reader { width: 100%; max-width: 500px; margin: 0 auto; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    .scan-result { margin-top: 20px; text-align: center; font-size: 1.1rem; color: var(--success); }
+    .badge-alert { background: var(--danger); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <!-- AUTHENTICATION VIEW -->
+  <div id="authView" class="auth-container">
+
+    <!-- Simulated Email Alert Box -->
+    <div id="emailNotification" class="email-notification">
+      📩 <strong>Email Message Sent to:</strong> <span id="sentEmailAddr"></span><br>
+      <span style="font-size:0.8rem; color:var(--text-muted);">Subject: Reset Your Voltax Inventory Management Password</span><br><br>
+      Click the link to create your new password: <br>
+      <button onclick="openResetForm()" class="link-btn" style="font-size:0.9rem; font-weight:bold; margin-top:5px;">👉 Reset Password Now</button>
+    </div>
+
+    <div class="auth-card">
+      <h1 id="authTitle">Voltax Inventory Management</h1>
+      <p id="authSubtitle">Voltax Inventory Management System</p>
+
+      <!-- LOGIN / SIGNUP FORM -->
+      <form id="authForm" onsubmit="handleAuth(event)">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="authEmail" required placeholder="user@company.com">
+        </div>
+        <div class="form-group" id="passwordGroup">
+          <label>Password</label>
+          <input type="password" id="authPassword" placeholder="••••••••">
+        </div>
+        <button type="submit" id="authSubmitBtn" class="btn">Login</button>
+      </form>
+
+      <!-- FORGOT PASSWORD REQUEST FORM -->
+      <form id="forgotForm" onsubmit="handleForgot(event)" style="display: none;">
+        <div class="form-group">
+          <label>Registered Email Address</label>
+          <input type="email" id="forgotEmail" required placeholder="user@company.com">
+        </div>
+        <button type="submit" class="btn">Send Password Reset Link</button>
+      </form>
+
+      <!-- CREATE NEW PASSWORD FORM -->
+      <form id="resetForm" onsubmit="handleResetPassword(event)" style="display: none;">
+        <div class="form-group">
+          <label>New Password</label>
+          <input type="password" id="newPassword" required placeholder="Enter new password">
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <input type="password" id="confirmPassword" required placeholder="Confirm new password">
+        </div>
+        <button type="submit" class="btn">Update Password & Login</button>
+      </form>
+
+      <br>
+      <div style="text-align: center; display: flex; flex-direction: column; gap: 10px;">
+        <button class="link-btn" onclick="toggleAuthMode()" id="authToggleBtn">Need an account? Sign Up</button>
+        <button class="link-btn" onclick="showForgotPassword()" id="forgotToggleBtn">Forgot Password?</button>
+        <button class="link-btn" onclick="showLogin()" id="backToLoginBtn" style="display: none;">Back to Login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP DASHBOARD VIEW -->
+  <div id="appView" style="display: none;">
+    <header class="app-header">
+      <div class="brand-title"><span class="brand-mark" aria-hidden="true">🔨⚡</span> Voltax Inventory Management</div>
+      <div class="user-info">
+        <span id="currentUserDisplay">user@domain.com</span>
+        <button onclick="logout()" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;">Logout</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs">
+      <button class="tab-btn active" onclick="switchPage('page1', this)">Page 1: Inward</button>
+      <button class="tab-btn" onclick="switchPage('page2', this)">Page 2: Consumption</button>
+      <button class="tab-btn" onclick="switchPage('page3', this)">Page 3: Scanner</button>
+      <button class="tab-btn" onclick="switchPage('page4', this)">Page 4: Stock</button>
+      <button class="tab-btn" onclick="switchPage('page5', this)">Page 5: Invoices</button>
+      <button class="tab-btn" onclick="switchPage('page7', this)">Page 6: Dashboard</button>
+      <button class="tab-btn" onclick="switchPage('page8', this)">Page 7: Alerts 🚨</button>
+    </nav>
+
+    <div class="main-content">
+      
+      <!-- PAGE 1: INWARD -->
+      <div id="page1" class="page active">
+        <div class="form-card">
+          <h2 style="margin-bottom: 15px;">Record Inward Stock</h2>
+          <form onsubmit="addInward(event)">
+            <div class="grid-3">
+              <div class="form-group"><label>Date</label><input type="date" id="inDate" required></div>
+              <div class="form-group"><label>Model</label><input type="text" id="inModel" placeholder="Enter model name" required></div>
+              <div class="form-group"><label>Part Name</label><input type="text" id="inPart" placeholder="Enter part name" required></div>
+              <div class="form-group"><label>Part Received (Qty)</label><input type="number" id="inQty" min="1" placeholder="Enter quantity" required></div>
+              <div class="form-group"><label>Person Name</label><input type="text" id="inPerson" placeholder="Enter receiver name" required></div>
+              <div class="form-group"><label>Location Received</label><input type="text" id="inLocation" placeholder="Enter received location" required></div>
+            </div>
+            <button type="submit" class="btn">Submit Inward Entry</button>
+          </form>
+        </div>
+
+
+        <div class="bulk-card">
+          <h3>Bulk Inward Upload</h3>
+          <div class="bulk-help">
+            Upload one Excel file. The file must contain exactly these 6 columns in this order:<br>
+            <strong>Date | Model | Part Name | Qty | Received Person Name | Received Location</strong>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" onclick="downloadExcelTemplate('inward')" class="btn btn-secondary">⬇️ Download Inward Template</button>
+            <input class="bulk-file" type="file" id="bulkInwardFile" accept=".xlsx,.xls,.csv">
+            <button type="button" onclick="previewBulkExcel('inward')" class="btn">📥 Upload & Preview</button>
+          </div>
+          <div id="bulkInwardStatus" class="bulk-status"></div>
+          <div id="bulkInwardPreview" class="bulk-preview"></div>
+        </div>
+
+        <div class="section-header">
+          <h3>Inward History</h3>
+          <div class="action-group">
+            <button onclick="deleteAllRecords('inward')" class="btn-del-all">🗑️ Delete All</button>
+            <button onclick="exportTableToExcel('inward')" class="btn btn-excel">📊 Export to Excel</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Model</th><th>Part Name</th><th>Qty Received</th><th>Person Name</th><th>Location Received</th><th>Action</th></tr>
+            </thead>
+            <tbody id="inwardTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAGE 2: CONSUMPTION -->
+      <div id="page2" class="page">
+        <div class="form-card">
+          <h2 style="margin-bottom: 15px;">Record Stock Consumption</h2>
+          <form onsubmit="addConsumption(event)">
+            <div class="grid-3">
+              <div class="form-group"><label>Date</label><input type="date" id="conDate" required></div>
+              <div class="form-group"><label>Object Code</label><input type="text" id="conObjectCode" placeholder="Enter object code" required></div>
+              <div class="form-group"><label>Model</label><input type="text" id="conModel" placeholder="Enter model name" required></div>
+              <div class="form-group"><label>Part Name</label><input type="text" id="conPart" placeholder="Enter part name" required></div>
+              <div class="form-group"><label>Part Consumed (Qty)</label><input type="number" id="conQty" min="1" placeholder="Enter quantity" required></div>
+              <div class="form-group"><label>Person Name</label><input type="text" id="conPerson" placeholder="Enter person name" required></div>
+            </div>
+            <button type="submit" class="btn">Submit Consumption Entry</button>
+          </form>
+        </div>
+
+
+        <div class="bulk-card">
+          <h3>Bulk Consumption Upload</h3>
+          <div class="bulk-help">
+            Upload one Excel file. The file must contain exactly these 6 columns in this order:<br>
+            <strong>Date | Object Code | Model | Part Name | Qty Consumed | Person</strong>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" onclick="downloadExcelTemplate('consumption')" class="btn btn-secondary">⬇️ Download Consumption Template</button>
+            <input class="bulk-file" type="file" id="bulkConsumptionFile" accept=".xlsx,.xls,.csv">
+            <button type="button" onclick="previewBulkExcel('consumption')" class="btn">📥 Upload & Preview</button>
+          </div>
+          <div id="bulkConsumptionStatus" class="bulk-status"></div>
+          <div id="bulkConsumptionPreview" class="bulk-preview"></div>
+        </div>
+
+        <div class="section-header">
+          <h3>Consumption History</h3>
+          <div class="action-group">
+            <button onclick="deleteAllRecords('consumption')" class="btn-del-all">🗑️ Delete All</button>
+            <button onclick="exportTableToExcel('consumption')" class="btn btn-excel">📊 Export to Excel</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Object Code</th><th>Model</th><th>Part Name</th><th>Qty Consumed</th><th>Person</th><th>Action</th></tr>
+            </thead>
+            <tbody id="consumptionTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAGE 3: SCANNER -->
+      <div id="page3" class="page">
+        <div class="section-header"><h2>QR Code & Barcode Scanner</h2><button onclick="exportTableToExcel('scanner')" class="btn btn-excel">📊 Export to Excel</button></div>
+        <div class="form-card" style="text-align: center;">
+          <h2>QR Code & Barcode Scanner</h2>
+          <p style="color: var(--text-muted); margin-bottom: 20px;">Using Back Camera for QR/Barcode Scanning</p>
+          <div id="reader"></div>
+          <div id="scanResult" class="scan-result"></div>
+          <button class="btn btn-secondary" onclick="startScanner()" style="margin-top: 15px; max-width: 200px;">Start Back Camera</button>
+        </div>
+      </div>
+
+      <!-- PAGE 4: DATE-WISE STOCK REGISTER -->
+      <div id="page4" class="page">
+        <div class="section-header">
+          <h2>Automated Date-Wise Stock</h2>
+          <button onclick="exportTableToExcel('stock')" class="btn btn-excel">📊 Export to Excel</button>
+        </div>
+        <div class="form-card" style="margin-bottom:18px;">
+          <h3 style="margin-bottom:12px;">Set Opening Stock</h3>
+          <p style="color:var(--text-muted);font-size:.88rem;margin-bottom:14px;">Enter the stock available before inward and consumption entries begin. This becomes the starting balance from the selected date.</p>
+          <div class="grid-3">
+            <div class="form-group"><label for="openingModel">Vehicle Model</label><input id="openingModel" type="text" placeholder="Enter model" autocomplete="off"></div>
+            <div class="form-group"><label for="openingPart">Part Name</label><input id="openingPart" type="text" placeholder="Enter part name" autocomplete="off"></div>
+            <div class="form-group"><label for="openingQty">Opening Quantity</label><input id="openingQty" type="number" min="0" step="1" placeholder="Enter quantity"></div>
+          </div>
+          <div class="grid-2" style="align-items:end;">
+            <div class="form-group"><label for="openingDate">Opening Stock Date</label><input id="openingDate" type="date"></div>
+            <button class="btn" type="button" onclick="saveInitialOpeningStock()" style="margin-bottom:16px;">Save Opening Stock</button>
+          </div>
+        </div>
+        <div class="form-card" style="margin-bottom:18px;">
+          <div class="grid-2" style="align-items:end;">
+            <div class="form-group"><label for="stockDateFilter">View Stock Date</label><input id="stockDateFilter" type="date" onchange="renderStockTable()"></div>
+            <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+              <button class="btn btn-secondary" type="button" onclick="setStockDateToday()" style="width:auto;">Today</button>
+              <button class="btn btn-secondary" type="button" onclick="renderStockTable()" style="width:auto;">Refresh</button>
+            </div>
+          </div>
+          <p style="color:var(--text-muted);font-size:.85rem;">Each day's closing stock automatically becomes the next day's opening stock. Inward increases stock and consumption reduces stock.</p>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Date</th><th>Model</th><th>Part Name</th><th>Opening Stock</th><th>Inward</th><th>Consumption</th><th>Closing Stock</th></tr></thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAGE 5: INVOICES ENTRY -->
+      <div id="page5" class="page">
+        <div class="form-card">
+          <h2>Invoices Entry</h2>
+          <form onsubmit="addInvoice(event)">
+            <div class="grid-3">
+              <div class="form-group"><label>Invoice Date</label><input type="date" id="invDate" required></div>
+              <div class="form-group"><label>Invoice Number</label><input type="text" id="invNum" placeholder="Enter invoice number" required></div>
+              <div class="form-group"><label>Vendor/Supplier Name</label><input type="text" id="invVendor" placeholder="Enter supplier name" required></div>
+              <div class="form-group"><label>Model</label><input type="text" id="invModel" placeholder="Enter model name" required></div>
+              <div class="form-group"><label>Part Name</label><input type="text" id="invPart" placeholder="Enter part name" required></div>
+              <div class="form-group"><label>Qty Received</label><input type="number" id="invQty" min="1" required></div>
+              <div class="form-group"><label>Location Received</label><input type="text" id="invLocation" placeholder="Enter received location"></div>
+            </div>
+            <button type="submit" class="btn">Record Invoice & Inward</button>
+          </form>
+        </div>
+
+
+        <div class="bulk-card">
+          <h3>Bulk Invoice Upload</h3>
+          <div class="bulk-help">
+            Upload one Excel file. The file must contain exactly these 7 columns in this order:<br>
+            <strong>Date | Invoice Number | Vendor | Model | Part Name | Qty | Location Received</strong><br>
+            Each imported invoice will also automatically create the matching inward entry and increase stock.
+          </div>
+          <div class="bulk-actions">
+            <button type="button" onclick="downloadExcelTemplate('invoices')" class="btn btn-secondary">⬇️ Download Invoice Template</button>
+            <input class="bulk-file" type="file" id="bulkInvoiceFile" accept=".xlsx,.xls,.csv">
+            <button type="button" onclick="previewBulkExcel('invoices')" class="btn">📥 Upload & Preview</button>
+          </div>
+          <div id="bulkInvoicesStatus" class="bulk-status"></div>
+          <div id="bulkInvoicesPreview" class="bulk-preview"></div>
+        </div>
+
+        <div class="section-header">
+          <h3>Invoice Logs</h3>
+          <div class="action-group">
+            <button onclick="deleteAllRecords('invoices')" class="btn-del-all">🗑️ Delete All</button>
+            <button onclick="exportTableToExcel('invoices')" class="btn btn-excel">📊 Export to Excel</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Invoice No.</th><th>Vendor</th><th>Model</th><th>Part Name</th><th>Qty</th><th>Action</th></tr>
+            </thead>
+            <tbody id="invoiceTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAGE 7: DASHBOARD -->
+      <div id="page7" class="page">
+        <div class="section-header"><h2>Daily Consumption Dashboard</h2><button onclick="exportTableToExcel('dashboard')" class="btn btn-excel">📊 Export to Excel</button></div>
+        <div class="dash-metrics">
+          <div class="metric-card"><div class="metric-title">Today's Consumption Qty</div><div class="metric-value" id="dashTodayQty">0</div></div>
+          <div class="metric-card"><div class="metric-title">Total Parts Consumed Ever</div><div class="metric-value" id="dashTotalQty">0</div></div>
+        </div>
+
+        <h3>Daily Breakdowns</h3>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Parts Consumed</th></tr>
+            </thead>
+            <tbody id="dailyDashTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAGE 8: STOCK ALERTS -->
+      <div id="page8" class="page">
+        <div class="section-header"><h2 style="color: var(--danger); margin-bottom: 15px;">🚨 Low Stock Alerts (Qty < 20)</h2><button onclick="exportTableToExcel('alerts')" class="btn btn-excel">📊 Export to Excel</button></div>
+        <p style="color: var(--text-muted); margin-bottom: 15px;">Items below threshold limit (20 Qty) requiring immediate order.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Model</th>
+                <th>Part Name</th>
+                <th>Current Stock Qty</th>
+                <th>Required Order Qty</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // State Management
+    let isSignup = false;
+    let currentUser = null;
+    let resetTargetEmail = null;
+    let html5QrcodeScanner = null;
+
+    window.onload = () => {
+      const savedUser = localStorage.getItem('inventory_management_active_user');
+      if (savedUser) {
+        currentUser = savedUser;
+        showApp();
+      }
+      const today = new Date().toISOString().split('T')[0];
+      ['inDate', 'conDate', 'invDate'].forEach(id => {
+        if(document.getElementById(id)) document.getElementById(id).value = today;
+      });
+    };
+
+    /* AUTH UI SWITCHERS */
+    function showLogin() {
+      isSignup = false;
+      document.getElementById('authTitle').innerText = 'Voltax Inventory Management';
+      document.getElementById('authSubtitle').innerText = 'Voltax Inventory Management System';
+      document.getElementById('authForm').style.display = 'block';
+      document.getElementById('passwordGroup').style.display = 'block';
+      document.getElementById('forgotForm').style.display = 'none';
+      document.getElementById('resetForm').style.display = 'none';
+      document.getElementById('emailNotification').style.display = 'none';
+      
+      document.getElementById('authSubmitBtn').innerText = 'Login';
+      document.getElementById('authToggleBtn').style.display = 'inline-block';
+      document.getElementById('authToggleBtn').innerText = 'Need an account? Sign Up';
+      document.getElementById('forgotToggleBtn').style.display = 'inline-block';
+      document.getElementById('backToLoginBtn').style.display = 'none';
+    }
+
+    function toggleAuthMode() {
+      isSignup = !isSignup;
+      document.getElementById('authSubmitBtn').innerText = isSignup ? 'Sign Up' : 'Login';
+      document.getElementById('authToggleBtn').innerText = isSignup ? 'Existing user? Login' : 'Need an account? Sign Up';
+      document.getElementById('forgotToggleBtn').style.display = isSignup ? 'none' : 'inline-block';
+    }
+
+    function showForgotPassword() {
+      document.getElementById('authTitle').innerText = 'Forgot Password';
+      document.getElementById('authSubtitle').innerText = 'We will send a reset option to your email';
+      document.getElementById('authForm').style.display = 'none';
+      document.getElementById('forgotForm').style.display = 'block';
+      document.getElementById('resetForm').style.display = 'none';
+      document.getElementById('emailNotification').style.display = 'none';
+
+      document.getElementById('authToggleBtn').style.display = 'none';
+      document.getElementById('forgotToggleBtn').style.display = 'none';
+      document.getElementById('backToLoginBtn').style.display = 'inline-block';
+    }
+
+    function openResetForm() {
+      document.getElementById('emailNotification').style.display = 'none';
+      document.getElementById('authTitle').innerText = 'Set New Password';
+      document.getElementById('authSubtitle').innerText = `Creating new password for ${resetTargetEmail}`;
+      document.getElementById('forgotForm').style.display = 'none';
+      document.getElementById('resetForm').style.display = 'block';
+    }
+
+    /* AUTH HANDLERS */
+    function handleAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const users = JSON.parse(localStorage.getItem('inventory_management_users') || '{}');
+
+      if (isSignup) {
+        if (!password) { alert('Please enter a password.'); return; }
+        if (users[email]) { alert('User already exists! Please login.'); return; }
+        users[email] = { password };
+        localStorage.setItem('inventory_management_users', JSON.stringify(users));
+        alert('Signup successful! Logging you in...');
+      } else {
+        if (!users[email] || users[email].password !== password) {
+          alert('Invalid email or password.');
+          return;
+        }
+      }
+
+      currentUser = email;
+      localStorage.setItem('inventory_management_active_user', email);
+      showApp();
+    }
+
+    function handleForgot(e) {
+      e.preventDefault();
+      const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+      const users = JSON.parse(localStorage.getItem('inventory_management_users') || '{}');
+
+      if (!users[email]) {
+        alert('No account found with this email address.');
+        return;
+      }
+
+      resetTargetEmail = email;
+      document.getElementById('sentEmailAddr').innerText = email;
+      document.getElementById('emailNotification').style.display = 'block';
+      document.getElementById('forgotForm').style.display = 'none';
+    }
+
+    function handleResetPassword(e) {
+      e.preventDefault();
+      const pass1 = document.getElementById('newPassword').value;
+      const pass2 = document.getElementById('confirmPassword').value;
+
+      if (pass1 !== pass2) {
+        alert('Passwords do not match!');
+        return;
+      }
+
+      const users = JSON.parse(localStorage.getItem('inventory_management_users') || '{}');
+      users[resetTargetEmail].password = pass1;
+      localStorage.setItem('inventory_management_users', JSON.stringify(users));
+
+      alert('Password updated successfully! Logging you in...');
+      currentUser = resetTargetEmail;
+      localStorage.setItem('inventory_management_active_user', currentUser);
+      showApp();
+    }
+
+    function logout() {
+      localStorage.removeItem('inventory_management_active_user');
+      currentUser = null;
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('authView').style.display = 'flex';
+      showLogin();
+      if(html5QrcodeScanner) html5QrcodeScanner.clear();
+    }
+
+    function showApp() {
+      document.getElementById('authView').style.display = 'none';
+      document.getElementById('appView').style.display = 'block';
+      document.getElementById('currentUserDisplay').innerText = currentUser;
+      if (document.getElementById('openingDate')) document.getElementById('openingDate').value = localDateString();
+      if (document.getElementById('stockDateFilter')) document.getElementById('stockDateFilter').value = localDateString();
+      renderAllTables();
+    }
+
+    function switchPage(pageId, btnElement) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      btnElement.classList.add('active');
+
+      if (pageId === 'page4') renderStockTable();
+      if (pageId === 'page7') renderDashboard();
+      if (pageId === 'page8') renderAlerts();
+    }
+
+    function getUserData(key) {
+      return JSON.parse(localStorage.getItem(`inventory_management_${currentUser}_${key}`) || '[]');
+    }
+
+    function setUserData(key, data) {
+      localStorage.setItem(`inventory_management_${currentUser}_${key}`, JSON.stringify(data));
+    }
+
+    /* DELETE SINGLE ENTRY */
+    function deleteRecord(key, index) {
+      if (confirm('Are you sure you want to delete this record?')) {
+        const data = getUserData(key);
+        data.splice(index, 1);
+        setUserData(key, data);
+        renderAllTables();
+      }
+    }
+
+    /* DELETE ALL RECORDS FOR A CATEGORY */
+    function deleteAllRecords(key) {
+      const data = getUserData(key);
+      if (!data.length) {
+        alert(`No ${key} records to delete.`);
+        return;
+      }
+
+      if (confirm(`⚠️ ARE YOU SURE?\nThis will permanently delete ALL ${key.toUpperCase()} records!`)) {
+        setUserData(key, []);
+        renderAllTables();
+        alert(`All ${key} records deleted successfully.`);
+      }
+    }
+
+    /* UNIVERSAL EXCEL EXPORT FUNCTION */
+    function downloadXLSX(rows, filename, sheetName) {
+      if (!rows || !rows.length) {
+        alert('No data to export.');
+        return;
+      }
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
+      XLSX.writeFile(wb, filename);
+    }
+
+    function exportTableToExcel(type) {
+      const date = new Date().toISOString().split('T')[0];
+      let rows = [];
+      let filename = `Voltax_Inventory_Management_${type}_${date}.xlsx`;
+
+      if (type === 'inward') {
+        const data = getUserData('inward');
+        if (!data.length) { alert('No inward data to export.'); return; }
+        rows = [['Date','Model','Part Name','Qty Received','Person Name','Location Received']];
+        data.forEach(r => rows.push([r.date, r.model, r.part, r.qty, r.person, r.location || '']));
+        downloadXLSX(rows, filename, 'Inward');
+      } else if (type === 'consumption') {
+        const data = getUserData('consumption');
+        if (!data.length) { alert('No consumption data to export.'); return; }
+        rows = [['Date','Object Code','Model','Part Name','Qty Consumed','Person']];
+        data.forEach(r => rows.push([r.date, r.objectCode || '', r.model, r.part, r.qty, r.person]));
+        downloadXLSX(rows, filename, 'Consumption');
+      } else if (type === 'invoices') {
+        const data = getUserData('invoices');
+        if (!data.length) { alert('No invoice data to export.'); return; }
+        rows = [['Date','Invoice Number','Vendor','Model','Part Name','Qty','Location Received']];
+        data.forEach(r => rows.push([r.date, r.invNum, r.vendor, r.model, r.part, r.qty, r.location || '']));
+        downloadXLSX(rows, filename, 'Invoices');
+      } else if (type === 'stock') {
+        const selectedDate = document.getElementById('stockDateFilter')?.value || localDateString();
+        const stockRows = buildDailyStockRows(selectedDate);
+        if (!stockRows.length) { alert('No stock data to export.'); return; }
+        rows = [['Date','Model','Part Name','Opening Stock','Inward','Consumption','Closing Stock']];
+        stockRows.forEach(r => rows.push([r.date, r.model, r.part, r.opening, r.inward, r.consumed, r.closing]));
+        downloadXLSX(rows, filename, 'Daily Stock');
+      } else if (type === 'dashboard') {
+        const consumptions = getUserData('consumption');
+        if (!consumptions.length) { alert('No consumption data to export.'); return; }
+        const dailyMap = {};
+        consumptions.forEach(c => {
+          if (!dailyMap[c.date]) dailyMap[c.date] = 0;
+          dailyMap[c.date] += c.qty;
+        });
+        rows = [['Date','Parts Consumed']];
+        Object.keys(dailyMap).sort().forEach(d => rows.push([d, dailyMap[d]]));
+        downloadXLSX(rows, filename, 'Dashboard');
+      } else if (type === 'alerts') {
+        const inwards = getUserData('inward');
+        const consumptions = getUserData('consumption');
+        const stockMap = {};
+        inwards.forEach(i => {
+          const key = `${i.model.toLowerCase()}__${i.part.toLowerCase()}`;
+          if (!stockMap[key]) stockMap[key] = { model: i.model, part: i.part, inward: 0, consumed: 0 };
+          stockMap[key].inward += i.qty;
+        });
+        consumptions.forEach(c => {
+          const key = `${c.model.toLowerCase()}__${c.part.toLowerCase()}`;
+          if (!stockMap[key]) stockMap[key] = { model: c.model, part: c.part, inward: 0, consumed: 0 };
+          stockMap[key].consumed += c.qty;
+        });
+        const alertItems = Object.values(stockMap).filter(item => (item.inward - item.consumed) < 20);
+        if (!alertItems.length) { alert('No low-stock alerts to export.'); return; }
+        rows = [['Status','Model','Part Name','Current Stock Qty','Required Order Qty']];
+        alertItems.forEach(item => {
+          const current = item.inward - item.consumed;
+          rows.push(['RE-ORDER NEEDED', item.model, item.part, current, 20 - current + 10]);
+        });
+        downloadXLSX(rows, filename, 'Stock Alerts');
+      } else if (type === 'scanner') {
+        const scanned = document.getElementById('scanResult').innerText.trim();
+        if (!scanned) { alert('No scanned result to export.'); return; }
+        rows = [['Scanned Result'], [scanned.replace('Scanned Tag: ', '')]];
+        downloadXLSX(rows, filename, 'Scanner');
+      }
+    }
+
+    /* PAGE 1: INWARD */
+    function addInward(e) {
+      e.preventDefault();
+      const record = {
+        date: document.getElementById('inDate').value,
+        model: document.getElementById('inModel').value.trim(),
+        part: document.getElementById('inPart').value.trim(),
+        qty: parseInt(document.getElementById('inQty').value),
+        person: document.getElementById('inPerson').value.trim(),
+        location: document.getElementById('inLocation').value.trim()
+      };
+
+      const inwardList = getUserData('inward');
+      inwardList.push(record);
+      setUserData('inward', inwardList);
+
+      e.target.reset();
+      document.getElementById('inDate').value = new Date().toISOString().split('T')[0];
+      renderAllTables();
+      alert('Inward entry recorded successfully!');
+    }
+
+    /* PAGE 2: CONSUMPTION */
+    function addConsumption(e) {
+      e.preventDefault();
+      const record = {
+        date: document.getElementById('conDate').value,
+        objectCode: document.getElementById('conObjectCode').value.trim(),
+        model: document.getElementById('conModel').value.trim(),
+        part: document.getElementById('conPart').value.trim(),
+        qty: parseInt(document.getElementById('conQty').value),
+        person: document.getElementById('conPerson').value.trim()
+      };
+
+      const consumptionList = getUserData('consumption');
+      consumptionList.push(record);
+      setUserData('consumption', consumptionList);
+
+      e.target.reset();
+      document.getElementById('conDate').value = new Date().toISOString().split('T')[0];
+      renderAllTables();
+      alert('Consumption entry recorded successfully!');
+    }
+
+    /* PAGE 3: SCANNER */
+    function startScanner() {
+      if (html5QrcodeScanner) html5QrcodeScanner.clear();
+      html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250, facingMode: "environment" });
+      html5QrcodeScanner.render((text) => {
+        document.getElementById('scanResult').innerText = `Scanned Tag: ${text}`;
+        document.getElementById('inPart').value = text;
+        document.getElementById('conPart').value = text;
+      });
+    }
+
+    /* PAGE 5: INVOICES */
+    function addInvoice(e) {
+      e.preventDefault();
+      const invoice = {
+        date: document.getElementById('invDate').value,
+        invNum: document.getElementById('invNum').value.trim(),
+        vendor: document.getElementById('invVendor').value.trim(),
+        model: document.getElementById('invModel').value.trim(),
+        part: document.getElementById('invPart').value.trim(),
+        qty: parseInt(document.getElementById('invQty').value),
+        location: document.getElementById('invLocation').value.trim()
+      };
+
+      const invoices = getUserData('invoices');
+      invoices.push(invoice);
+      setUserData('invoices', invoices);
+
+      const inwards = getUserData('inward');
+      inwards.push({
+        date: invoice.date,
+        model: invoice.model,
+        part: invoice.part,
+        qty: invoice.qty,
+        person: `Invoice: ${invoice.vendor}`,
+        location: invoice.location || 'Warehouse'
+      });
+      setUserData('inward', inwards);
+
+      e.target.reset();
+      renderAllTables();
+      alert('Invoice recorded & stock inwarded!');
+    }
+
+
+    /* ============================================================
+       VERSION 2.0 - BULK EXCEL UPLOADS
+       ============================================================ */
+    const bulkUploadState = {
+      inward: { rows: [], errors: [], fileName: '' },
+      consumption: { rows: [], errors: [], fileName: '' },
+      invoices: { rows: [], errors: [], fileName: '' }
+    };
+
+    const BULK_HEADERS = {
+      inward: ['Date', 'Model', 'Part Name', 'Qty', 'Received Person Name', 'Received Location'],
+      consumption: ['Date', 'Object Code', 'Model', 'Part Name', 'Qty Consumed', 'Person'],
+      invoices: ['Date', 'Invoice Number', 'Vendor', 'Model', 'Part Name', 'Qty', 'Location Received']
+    };
+
+    function normalizeCell(value) {
+      if (value === null || value === undefined) return '';
+      return String(value).trim();
+    }
+
+    function formatExcelDate(value) {
+      if (value === null || value === undefined || value === '') return '';
+      if (value instanceof Date && !isNaN(value.getTime())) {
+        const y = value.getFullYear();
+        const m = String(value.getMonth() + 1).padStart(2, '0');
+        const d = String(value.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      const text = normalizeCell(value);
+      if (!text) return '';
+
+      // Excel serial date number.
+      if (/^\d+(\.\d+)?$/.test(text)) {
+        const serial = Number(text);
+        if (serial > 20000 && serial < 80000) {
+          const date = XLSX.SSF.parse_date_code(serial);
+          if (date) return `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
+        }
+      }
+
+      // yyyy-mm-dd
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(text)) {
+        const parts = text.split('-');
+        return `${parts[0]}-${String(parts[1]).padStart(2, '0')}-${String(parts[2]).padStart(2, '0')}`;
+      }
+
+      // dd/mm/yyyy or dd-mm-yyyy
+      let match = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (match) {
+        return `${match[3]}-${String(match[2]).padStart(2, '0')}-${String(match[1]).padStart(2, '0')}`;
+      }
+
+      // mm/dd/yyyy
+      match = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (match) {
+        const first = Number(match[1]);
+        const second = Number(match[2]);
+        if (first <= 12 && second > 12) {
+          return `${match[3]}-${String(first).padStart(2, '0')}-${String(second).padStart(2, '0')}`;
+        }
+      }
+
+      const parsed = new Date(text);
+      if (!isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function validateBulkHeaders(actual, expected) {
+      if (actual.length !== expected.length) {
+        return `Invalid column count. Required exactly ${expected.length} columns.`;
+      }
+      for (let i = 0; i < expected.length; i++) {
+        if (normalizeCell(actual[i]) !== expected[i]) {
+          return `Invalid column ${i + 1}. Expected "${expected[i]}" but found "${normalizeCell(actual[i])}".`;
+        }
+      }
+      return '';
+    }
+
+    function parseBulkRow(type, row, excelRowNumber) {
+      const errors = [];
+      const value = index => normalizeCell(row[index]);
+
+      if (type === 'inward') {
+        const date = formatExcelDate(row[0]);
+        const model = value(1);
+        const part = value(2);
+        const qty = Number(row[3]);
+        const person = value(4);
+        const location = value(5);
+        if (!date) errors.push('Date is required/invalid');
+        if (!model) errors.push('Model is required');
+        if (!part) errors.push('Part Name is required');
+        if (!Number.isFinite(qty) || qty <= 0) errors.push('Qty must be greater than 0');
+        if (!person) errors.push('Received Person Name is required');
+        if (!location) errors.push('Received Location is required');
+        return {
+          valid: errors.length === 0,
+          rowNumber: excelRowNumber,
+          data: { date, model, part, qty, person, location },
+          error: errors.join('; ')
+        };
+      }
+
+      if (type === 'consumption') {
+        const date = formatExcelDate(row[0]);
+        const objectCode = value(1);
+        const model = value(2);
+        const part = value(3);
+        const qty = Number(row[4]);
+        const person = value(5);
+        if (!date) errors.push('Date is required/invalid');
+        if (!objectCode) errors.push('Object Code is required');
+        if (!model) errors.push('Model is required');
+        if (!part) errors.push('Part Name is required');
+        if (!Number.isFinite(qty) || qty <= 0) errors.push('Qty Consumed must be greater than 0');
+        if (!person) errors.push('Person is required');
+        return {
+          valid: errors.length === 0,
+          rowNumber: excelRowNumber,
+          data: { date, objectCode, model, part, qty, person },
+          error: errors.join('; ')
+        };
+      }
+
+      const date = formatExcelDate(row[0]);
+      const invNum = value(1);
+      const vendor = value(2);
+      const model = value(3);
+      const part = value(4);
+      const qty = Number(row[5]);
+      const location = value(6);
+      if (!date) errors.push('Date is required/invalid');
+      if (!invNum) errors.push('Invoice Number is required');
+      if (!vendor) errors.push('Vendor is required');
+      if (!model) errors.push('Model is required');
+      if (!part) errors.push('Part Name is required');
+      if (!Number.isFinite(qty) || qty <= 0) errors.push('Qty must be greater than 0');
+      if (!location) errors.push('Location Received is required');
+      return {
+        valid: errors.length === 0,
+        rowNumber: excelRowNumber,
+        data: { date, invNum, vendor, model, part, qty, location },
+        error: errors.join('; ')
+      };
+    }
+
+    function getBulkElementIds(type) {
+      if (type === 'inward') return { file: 'bulkInwardFile', status: 'bulkInwardStatus', preview: 'bulkInwardPreview' };
+      if (type === 'consumption') return { file: 'bulkConsumptionFile', status: 'bulkConsumptionStatus', preview: 'bulkConsumptionPreview' };
+      return { file: 'bulkInvoiceFile', status: 'bulkInvoicesStatus', preview: 'bulkInvoicesPreview' };
+    }
+
+    function setBulkStatus(type, message, isError = false) {
+      const ids = getBulkElementIds(type);
+      const el = document.getElementById(ids.status);
+      el.className = 'bulk-status show';
+      el.innerHTML = message;
+      el.style.borderColor = isError ? 'var(--danger)' : 'var(--success)';
+    }
+
+    function clearBulkPreview(type) {
+      const ids = getBulkElementIds(type);
+      const el = document.getElementById(ids.preview);
+      el.className = 'bulk-preview';
+      el.innerHTML = '';
+    }
+
+    function previewBulkExcel(type) {
+      const ids = getBulkElementIds(type);
+      const fileInput = document.getElementById(ids.file);
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        setBulkStatus(type, 'Please select an Excel file first.', true);
+        return;
+      }
+
+      const extension = file.name.toLowerCase().split('.').pop();
+      if (!['xlsx', 'xls', 'csv'].includes(extension)) {
+        setBulkStatus(type, 'Please upload an Excel file (.xlsx, .xls) or CSV file.', true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        try {
+          const workbook = XLSX.read(event.target.result, { type: 'array', cellDates: true });
+          if (!workbook.SheetNames.length) throw new Error('No worksheet found in the file.');
+
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+          if (!matrix.length) throw new Error('The uploaded file is empty.');
+
+          const headers = matrix[0] || [];
+          const headerError = validateBulkHeaders(headers, BULK_HEADERS[type]);
+          if (headerError) {
+            clearBulkPreview(type);
+            setBulkStatus(type, `<span class="bulk-invalid">❌ ${headerError}<br>Use the Download Template button to get the correct format.</span>`, true);
+            return;
+          }
+
+          const parsed = [];
+          for (let i = 1; i < matrix.length; i++) {
+            const row = matrix[i];
+            const allBlank = row.every(cell => normalizeCell(cell) === '');
+            if (allBlank) continue;
+            parsed.push(parseBulkRow(type, row, i + 1));
+          }
+
+          if (!parsed.length) {
+            clearBulkPreview(type);
+            setBulkStatus(type, 'No data rows found below the header.', true);
+            return;
+          }
+
+          const validRows = parsed.filter(x => x.valid);
+          const errors = parsed.filter(x => !x.valid);
+          bulkUploadState[type] = { rows: validRows.map(x => x.data), errors, fileName: file.name };
+
+          renderBulkPreview(type, parsed);
+          const errorText = errors.length ? ` <span class="bulk-invalid">${errors.length} row(s) have errors and will not be imported.</span>` : '';
+          setBulkStatus(type, `<span class="bulk-valid">✅ File read successfully: ${file.name}<br>${validRows.length} valid row(s) ready to import.</span>${errorText}`);
+        } catch (err) {
+          clearBulkPreview(type);
+          setBulkStatus(type, `❌ Could not read the file: ${escapeHtml(err.message || 'Unknown error')}`, true);
+        }
+      };
+      reader.onerror = function() {
+        setBulkStatus(type, '❌ Unable to read the selected file.', true);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderBulkPreview(type, parsed) {
+      const ids = getBulkElementIds(type);
+      const preview = document.getElementById(ids.preview);
+      const headers = BULK_HEADERS[type];
+      const rowsHtml = parsed.map(item => {
+        const cells = type === 'inward'
+          ? [item.data.date, item.data.model, item.data.part, item.data.qty, item.data.person, item.data.location]
+          : type === 'consumption'
+            ? [item.data.date, item.data.objectCode, item.data.model, item.data.part, item.data.qty, item.data.person]
+            : [item.data.date, item.data.invNum, item.data.vendor, item.data.model, item.data.part, item.data.qty, item.data.location];
+        const cls = item.valid ? 'bulk-valid' : 'bulk-invalid';
+        return `<tr><td>${item.rowNumber}</td>${cells.map(c => `<td>${escapeHtml(c)}</td>`).join('')}<td class="${cls}">${item.valid ? 'OK' : escapeHtml(item.error)}</td></tr>`;
+      }).join('');
+
+      const canImport = bulkUploadState[type].rows.length > 0;
+      preview.className = 'bulk-preview show';
+      preview.innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Excel Row</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}<th>Validation</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div class="bulk-actions" style="margin-top:12px;">
+          ${canImport ? `<button type="button" onclick="confirmBulkImport('${type}')" class="btn-import">✅ Confirm Import ${bulkUploadState[type].rows.length} Row(s)</button>` : ''}
+          <button type="button" onclick="cancelBulkImport('${type}')" class="btn btn-secondary">Cancel</button>
+        </div>
+      `;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function makeBulkSignature(type, data) {
+      return `${type}|${JSON.stringify(data).toLowerCase()}`;
+    }
+
+    function getExistingSignatures(type) {
+      const set = new Set();
+      if (type === 'inward') {
+        getUserData('inward').forEach(r => set.add(makeBulkSignature(type, { date: r.date, model: r.model, part: r.part, qty: Number(r.qty), person: r.person, location: r.location || '' })));
+      } else if (type === 'consumption') {
+        getUserData('consumption').forEach(r => set.add(makeBulkSignature(type, { date: r.date, objectCode: r.objectCode || '', model: r.model, part: r.part, qty: Number(r.qty), person: r.person })));
+      } else {
+        getUserData('invoices').forEach(r => set.add(makeBulkSignature(type, { date: r.date, invNum: r.invNum, vendor: r.vendor, model: r.model, part: r.part, qty: Number(r.qty), location: r.location || '' })));
+      }
+      return set;
+    }
+
+    function confirmBulkImport(type) {
+      const state = bulkUploadState[type];
+      if (!state.rows.length) {
+        alert('There are no valid rows to import.');
+        return;
+      }
+
+      const existing = getExistingSignatures(type);
+      const uniqueRows = [];
+      let duplicateCount = 0;
+
+      state.rows.forEach(data => {
+        const signature = makeBulkSignature(type, data);
+        if (existing.has(signature)) {
+          duplicateCount++;
+        } else {
+          existing.add(signature);
+          uniqueRows.push(data);
+        }
+      });
+
+      if (!uniqueRows.length) {
+        setBulkStatus(type, `⚠️ All ${state.rows.length} valid row(s) already exist. Nothing was imported.`, true);
+        return;
+      }
+
+      if (!confirm(`Import ${uniqueRows.length} row(s) from "${state.fileName}"?${duplicateCount ? `\n\n${duplicateCount} duplicate row(s) will be skipped.` : ''}\n\nThis action will update your records and stock.`)) {
+        return;
+      }
+
+      if (type === 'inward') {
+        const inwardList = getUserData('inward');
+        uniqueRows.forEach(r => inwardList.push(r));
+        setUserData('inward', inwardList);
+      } else if (type === 'consumption') {
+        const consumptionList = getUserData('consumption');
+        uniqueRows.forEach(r => consumptionList.push(r));
+        setUserData('consumption', consumptionList);
+      } else {
+        const invoices = getUserData('invoices');
+        const inwards = getUserData('inward');
+        uniqueRows.forEach(invoice => {
+          invoices.push(invoice);
+          inwards.push({
+            date: invoice.date,
+            model: invoice.model,
+            part: invoice.part,
+            qty: invoice.qty,
+            person: `Invoice: ${invoice.vendor}`,
+            location: invoice.location || 'Warehouse'
+          });
+        });
+        setUserData('invoices', invoices);
+        setUserData('inward', inwards);
+      }
+
+      renderAllTables();
+      renderDashboard();
+      renderAlerts();
+      setBulkStatus(type, `<span class="bulk-valid">✅ Import completed successfully.<br>${uniqueRows.length} row(s) imported.${duplicateCount ? ` ${duplicateCount} duplicate row(s) skipped.` : ''}</span>`);
+      clearBulkPreview(type);
+      document.getElementById(getBulkElementIds(type).file).value = '';
+      bulkUploadState[type] = { rows: [], errors: [], fileName: '' };
+    }
+
+    function cancelBulkImport(type) {
+      const ids = getBulkElementIds(type);
+      document.getElementById(ids.file).value = '';
+      bulkUploadState[type] = { rows: [], errors: [], fileName: '' };
+      clearBulkPreview(type);
+      setBulkStatus(type, 'Bulk import cancelled.');
+    }
+
+    function downloadExcelTemplate(type) {
+      const rows = [BULK_HEADERS[type]];
+      if (type === 'inward') {
+        rows.push([new Date().toISOString().split('T')[0], 'MODEL-001', 'PART NAME', 10, 'Person Name', 'Warehouse']);
+        downloadXLSX(rows, 'Voltax_Voltax_Inventory_Management_Inward_Template.xlsx', 'Inward Template');
+      } else if (type === 'consumption') {
+        rows.push([new Date().toISOString().split('T')[0], 'OBJ-001', 'MODEL-001', 'PART NAME', 1, 'Person Name']);
+        downloadXLSX(rows, 'Voltax_Voltax_Inventory_Management_Consumption_Template.xlsx', 'Consumption Template');
+      } else {
+        rows.push([new Date().toISOString().split('T')[0], 'INV-2026-001', 'Vendor Name', 'MODEL-001', 'PART NAME', 10, 'Warehouse']);
+        downloadXLSX(rows, 'Voltax_Voltax_Inventory_Management_Invoice_Template.xlsx', 'Invoice Template');
+      }
+    }
+
+    /* RENDER TABLES */
+    function renderAllTables() {
+      const inwardData = getUserData('inward');
+      const consumptionData = getUserData('consumption');
+      const invoiceData = getUserData('invoices');
+
+      // Inward Table with Delete
+      document.getElementById('inwardTableBody').innerHTML = inwardData.map((i, idx) => `
+        <tr>
+          <td>${i.date}</td><td>${i.model}</td><td>${i.part}</td>
+          <td><strong style="color:var(--success)">+${i.qty}</strong></td>
+          <td>${i.person}</td><td>${i.location || 'N/A'}</td>
+          <td><button class="btn-del" onclick="deleteRecord('inward', ${inwardData.length - 1 - idx})">Delete</button></td>
+        </tr>
+      `).reverse().join('');
+
+      // Consumption Table with Delete
+      document.getElementById('consumptionTableBody').innerHTML = consumptionData.map((c, idx) => `
+        <tr>
+          <td>${c.date}</td><td>${c.objectCode || c.bike || 'N/A'}</td><td>${c.model}</td><td>${c.part}</td>
+          <td><strong style="color:var(--danger)">-${c.qty}</strong></td>
+          <td>${c.person}</td>
+          <td><button class="btn-del" onclick="deleteRecord('consumption', ${consumptionData.length - 1 - idx})">Delete</button></td>
+        </tr>
+      `).reverse().join('');
+
+      // Invoice Table with Delete
+      document.getElementById('invoiceTableBody').innerHTML = invoiceData.map((inv, idx) => `
+        <tr>
+          <td>${inv.date}</td><td>${inv.invNum}</td><td>${inv.vendor}</td><td>${inv.model}</td><td>${inv.part}</td>
+          <td>${inv.qty}</td>
+          <td><button class="btn-del" onclick="deleteRecord('invoices', ${invoiceData.length - 1 - idx})">Delete</button></td>
+        </tr>
+      `).reverse().join('');
+
+      renderStockTable();
+    }
+
+    /* PAGE 4: DATE-WISE STOCK REGISTER */
+    function localDateString(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function stockItemKey(model, part) {
+      return `${String(model || '').trim().toLowerCase()}__${String(part || '').trim().toLowerCase()}`;
+    }
+
+    function saveInitialOpeningStock() {
+      const model = document.getElementById('openingModel').value.trim();
+      const part = document.getElementById('openingPart').value.trim();
+      const qty = Number(document.getElementById('openingQty').value);
+      const date = document.getElementById('openingDate').value || localDateString();
+      if (!model || !part || document.getElementById('openingQty').value === '' || !Number.isFinite(qty) || qty < 0) {
+        alert('Please enter a model, part name and a valid opening quantity.');
+        return;
+      }
+      const opening = getUserData('openingStock');
+      const key = stockItemKey(model, part);
+      const existingIndex = opening.findIndex(x => stockItemKey(x.model, x.part) === key && x.date === date);
+      const record = { model, part, qty, date };
+      if (existingIndex >= 0) opening[existingIndex] = record;
+      else opening.push(record);
+      setUserData('openingStock', opening);
+      document.getElementById('openingModel').value = '';
+      document.getElementById('openingPart').value = '';
+      document.getElementById('openingQty').value = '';
+      document.getElementById('stockDateFilter').value = date;
+      renderStockTable();
+      alert('Opening stock saved. Daily closing balances will carry forward automatically.');
+    }
+
+    function setStockDateToday() {
+      document.getElementById('stockDateFilter').value = localDateString();
+      renderStockTable();
+    }
+
+    function buildDailyStockRows(selectedDate) {
+      const inwards = getUserData('inward');
+      const consumptions = getUserData('consumption');
+      const openingRecords = getUserData('openingStock');
+      const items = new Map();
+      const addItem = (model, part) => {
+        const key = stockItemKey(model, part);
+        if (!items.has(key)) items.set(key, { key, model, part });
+        return key;
+      };
+      inwards.forEach(r => addItem(r.model, r.part));
+      consumptions.forEach(r => addItem(r.model, r.part));
+      openingRecords.forEach(r => addItem(r.model, r.part));
+
+      const rows = [];
+      items.forEach(item => {
+        const itemOpenings = openingRecords
+          .filter(r => stockItemKey(r.model, r.part) === item.key && r.date <= selectedDate)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        const baseline = itemOpenings.length ? itemOpenings[itemOpenings.length - 1] : null;
+        let openingBalance = baseline ? Number(baseline.qty) || 0 : 0;
+        const baselineDate = baseline ? baseline.date : '0000-00-00';
+        const itemInwards = inwards.filter(r => stockItemKey(r.model, r.part) === item.key && r.date > baselineDate && r.date <= selectedDate);
+        const itemConsumptions = consumptions.filter(r => stockItemKey(r.model, r.part) === item.key && r.date > baselineDate && r.date <= selectedDate);
+        const dailyInward = itemInwards.filter(r => r.date === selectedDate).reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+        const dailyConsumption = itemConsumptions.filter(r => r.date === selectedDate).reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+        const priorInward = itemInwards.filter(r => r.date < selectedDate).reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+        const priorConsumption = itemConsumptions.filter(r => r.date < selectedDate).reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+        openingBalance += priorInward - priorConsumption;
+        const closingBalance = openingBalance + dailyInward - dailyConsumption;
+        rows.push({ date: selectedDate, model: item.model, part: item.part, opening: openingBalance, inward: dailyInward, consumed: dailyConsumption, closing: closingBalance });
+      });
+      return rows.sort((a, b) => a.model.localeCompare(b.model) || a.part.localeCompare(b.part));
+    }
+
+    function renderStockTable() {
+      const dateInput = document.getElementById('stockDateFilter');
+      if (!dateInput) return;
+      if (!dateInput.value) dateInput.value = localDateString();
+      const rows = buildDailyStockRows(dateInput.value);
+      document.getElementById('stockTableBody').innerHTML = rows.length ? rows.map(item => `
+        <tr>
+          <td>${item.date}</td><td>${item.model}</td><td><strong>${item.part}</strong></td>
+          <td>${item.opening}</td><td>${item.inward}</td><td>${item.consumed}</td>
+          <td><strong style="color:${item.closing < 0 ? 'var(--danger)' : item.closing < 20 ? 'var(--warning)' : 'var(--success)'}">${item.closing}</strong></td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" style="text-align:center;">No stock records found. Add inward/consumption entries or set opening stock.</td></tr>`;
+    }
+
+    /* PAGE 7: DASHBOARD */
+    function renderDashboard() {
+      const consumptions = getUserData('consumption');
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      let todayQty = 0, totalQty = 0;
+      const dailyMap = {};
+
+      consumptions.forEach(c => {
+        totalQty += c.qty;
+
+        if (c.date === todayStr) {
+          todayQty += c.qty;
+        }
+
+        if (!dailyMap[c.date]) dailyMap[c.date] = { date: c.date, qty: 0 };
+        dailyMap[c.date].qty += c.qty;
+      });
+
+      document.getElementById('dashTodayQty').innerText = todayQty;
+      document.getElementById('dashTotalQty').innerText = totalQty;
+
+      document.getElementById('dailyDashTableBody').innerHTML = Object.values(dailyMap).map(d => `
+        <tr>
+          <td>${d.date}</td><td>${d.qty}</td>
+        </tr>
+      `).reverse().join('');
+    }
+
+    /* PAGE 8: ALERTS */
+    function renderAlerts() {
+      const inwards = getUserData('inward');
+      const consumptions = getUserData('consumption');
+      const stockMap = {};
+
+      inwards.forEach(i => {
+        const key = `${i.model.toLowerCase()}__${i.part.toLowerCase()}`;
+        if (!stockMap[key]) stockMap[key] = { model: i.model, part: i.part, inward: 0, consumed: 0 };
+        stockMap[key].inward += i.qty;
+      });
+
+      consumptions.forEach(c => {
+        const key = `${c.model.toLowerCase()}__${c.part.toLowerCase()}`;
+        if (!stockMap[key]) stockMap[key] = { model: c.model, part: c.part, inward: 0, consumed: 0 };
+        stockMap[key].consumed += c.qty;
+      });
+
+      const alertItems = Object.values(stockMap).filter(item => (item.inward - item.consumed) < 20);
+
+      document.getElementById('alertsTableBody').innerHTML = alertItems.length ? alertItems.map(item => {
+        const current = item.inward - item.consumed;
+        return `
+          <tr>
+            <td><span class="badge-alert">RE-ORDER NEEDED</span></td>
+            <td>${item.model}</td>
+            <td><strong>${item.part}</strong></td>
+            <td><strong style="color:var(--danger)">${current}</strong></td>
+            <td>${20 - current + 10} units suggested</td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--success);">All stock levels are safe (≥ 20 units).</td></tr>`;
+    }
+  </script>
+</body>
+</html>
